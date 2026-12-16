@@ -17,3 +17,7 @@ split-inherit-working-directory = true
 
 keybind = ctrl+shift+super+equal=equalize_splits
 keybind = ctrl+alt+w=close_surface
+keybind = ctrl+super+h=goto_split:left
+keybind = ctrl+super+j=goto_split:down
+keybind = ctrl+super+k=goto_split:up
+keybind = ctrl+super+l=goto_split:right

@@ -18,6 +18,7 @@ Installing replaces any Ghostty config you already have:
 
 - Your old `~/.config/ghostty` is kept beside it as `~/.config/ghostty.replaced-<date>`.
 - On macOS, `config` and `config.ghostty` in `~/Library/Application Support/com.mitchellh.ghostty` are moved aside the same way. Ghostty loads those last, so they would override this config.
+- For zsh, bash and fish, it adds one line to the top of your shell's startup file (`.zshrc`, `.bash_profile` on macOS or `.bashrc` on Linux, or fish's `config.fish`). The line loads Ghostty's shell integration, which tells Ghostty your current directory. It ends in `# added by ghostty-config`.
 - Ghostty checks the config, and the installer prints anything it rejects.
 
 ## Update and uninstall
@@ -30,7 +31,7 @@ To uninstall:
 curl -fsSL https://raw.githubusercontent.com/jorden-parker/ghostty-config/main/install | sh -s uninstall
 ```
 
-It removes this config and puts your previous one back.
+It removes this config and the shell startup line, and puts your previous config back.
 
 ## From a clone
 
@@ -44,20 +45,29 @@ It removes this config and puts your previous one back.
 | Split down | `cmd+shift+d` | `ctrl+shift+e` |
 | Equalize splits | `cmd+ctrl+=` | `ctrl+shift+super+=` |
 | Zoom a split | `cmd+shift+enter` | `ctrl+shift+enter` |
-| Move between splits | `cmd+opt+arrow` | `ctrl+alt+arrow` |
+| Move to the split left, down, up or right | `cmd+ctrl+h/j/k/l` or `cmd+opt+arrow` | `ctrl+super+h/j/k/l` or `ctrl+alt+arrow` |
+| Move to the previous or next split | `cmd+[` / `cmd+]` | `ctrl+super+[` / `ctrl+super+]` |
 | Resize a split | `cmd+ctrl+arrow` | `ctrl+shift+super+arrow` |
 | New tab | `cmd+t` | `ctrl+shift+t` |
 | New window | `cmd+n` | `ctrl+shift+n` |
 | Close a split | `cmd+w` | `ctrl+alt+w` |
 | Close a tab | `cmd+opt+w` | `ctrl+shift+w` |
 
-This config adds two shortcuts that Ghostty lacks on Linux: `ctrl+shift+super+=` to equalize splits, and `ctrl+alt+w` to close a split, because Ghostty's `ctrl+shift+w` closes the whole tab. Both work on macOS too, where super is cmd and alt is opt. Every other shortcut is a Ghostty default.
+This config adds:
+
+- `ctrl+super+h/j/k/l` to move between splits from the home row.
+- `ctrl+shift+super+=` to equalize splits, which Ghostty has no shortcut for on Linux.
+- `ctrl+alt+w` to close a split on Linux, because Ghostty's `ctrl+shift+w` closes the whole tab.
+
+They work on macOS too, where super is cmd and alt is opt. Every other shortcut is a Ghostty default.
 
 ## Opening in the same directory
 
 A new split, tab or window starts in the directory of the one you opened it from.
 
-Ghostty learns that directory from its shell integration, which is automatic in zsh, fish, elvish, nushell and bash (except the old bash that ships with macOS). It cannot follow a directory you changed to inside tmux or over ssh.
+Ghostty learns that directory only from its shell integration. Ghostty loads it automatically, but that can fail, for example in the bash that ships with macOS or when a shell starts another shell. So the installer also loads it from your startup file for zsh, bash and fish. Other shells rely on Ghostty's automatic integration, which covers elvish and nushell. It cannot follow a directory you changed to inside tmux or over ssh.
+
+If a new split still opens in your home directory, check that your shell is zsh, bash or fish, then run the update command and open a new window.
 
 ## What else it sets
 

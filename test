@@ -19,7 +19,9 @@ check() {
 new_home() {
   HOME=$(mktemp -d)
   export HOME
-  unset XDG_CONFIG_HOME
+  unset XDG_CONFIG_HOME ZDOTDIR
+  SHELL=/bin/sh
+  export SHELL
   config_directory="$HOME/.config/ghostty"
   macos_directory="$HOME/Library/Application Support/com.mitchellh.ghostty"
 }
@@ -164,13 +166,89 @@ fake_command curl "exit 22"
 check "a failed download fails the install" fails env PATH="$HOME/bin:$PATH" "$repository/install" update
 check "a failed download leaves the existing config in place" grep -q "font-size = 20" "$config_directory/config"
 
+loads_integration_once() {
+  [ "$(grep -c 'shell-integration/' "$1")" = 1 ]
+}
+
+starts_with_integration() {
+  head -n 3 "$1" | grep -q 'shell-integration/'
+}
+
+new_home
+SHELL=/bin/zsh
+printf 'alias ll="ls -l"\n' >"$HOME/.zshrc"
+cp "$HOME/.zshrc" "$HOME/zshrc-before"
+installer install
+check "install loads Ghostty's zsh integration from .zshrc" grep -q 'shell-integration/zsh/ghostty-integration' "$HOME/.zshrc"
+check "install puts the integration at the top of .zshrc" starts_with_integration "$HOME/.zshrc"
+check "install keeps the rest of .zshrc" grep -q 'alias ll="ls -l"' "$HOME/.zshrc"
+installer update
+check "a second install does not add the integration twice" loads_integration_once "$HOME/.zshrc"
+installer uninstall
+check "uninstall puts .zshrc back as it was" cmp -s "$HOME/.zshrc" "$HOME/zshrc-before"
+
+new_home
+SHELL=/bin/zsh
+export ZDOTDIR="$HOME/zdot"
+installer install
+check "install follows ZDOTDIR" loads_integration_once "$ZDOTDIR/.zshrc"
+installer uninstall
+check "uninstall removes a .zshrc it created" [ ! -e "$ZDOTDIR/.zshrc" ]
+unset ZDOTDIR
+
+new_home
+SHELL=/bin/zsh
+mkdir -p "$HOME/dotfiles"
+echo 'export EDITOR=nvim' >"$HOME/dotfiles/zshrc"
+ln -s "$HOME/dotfiles/zshrc" "$HOME/.zshrc"
+installer install
+check "a symlinked .zshrc stays a symlink" [ -L "$HOME/.zshrc" ]
+check "the symlinked .zshrc's target gets the integration" loads_integration_once "$HOME/dotfiles/zshrc"
+installer uninstall
+check "uninstall keeps the symlinked .zshrc's target" [ "$(cat "$HOME/dotfiles/zshrc")" = "export EDITOR=nvim" ]
+
+new_home
+SHELL=/opt/homebrew/bin/bash
+if [ "$(uname)" = Darwin ]; then bash_startup_file="$HOME/.bash_profile"; else bash_startup_file="$HOME/.bashrc"; fi
+installer install
+check "install loads Ghostty's bash integration from $(basename "$bash_startup_file")" grep -q 'shell-integration/bash/ghostty.bash' "$bash_startup_file"
+installer uninstall
+check "uninstall removes the bash integration" [ ! -e "$bash_startup_file" ]
+
+new_home
+SHELL=/opt/homebrew/bin/fish
+mkdir -p "$HOME/.config/fish"
+echo "set -g fish_greeting" >"$HOME/.config/fish/config.fish"
+installer install
+check "install loads Ghostty's fish integration from config.fish" grep -q 'shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish' "$HOME/.config/fish/config.fish"
+installer uninstall
+check "uninstall puts config.fish back as it was" [ "$(cat "$HOME/.config/fish/config.fish")" = "set -g fish_greeting" ]
+
+new_home
+installer install
+check "install changes no startup file for a shell without Ghostty integration" [ -z "$(ls -A "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.config/fish" 2>/dev/null)" ]
+
 ghostty=$(command -v ghostty || echo /Applications/Ghostty.app/Contents/MacOS/ghostty)
 if [ -x "$ghostty" ]; then
   check "Ghostty accepts the config" quietly "$ghostty" +validate-config --config-file="$repository/config"
+  ghostty_resources="${GHOSTTY_RESOURCES_DIR:-$(dirname "$ghostty")/../Resources/ghostty}"
+  new_home
+  SHELL=/bin/zsh
+  installer install
+  check "an interactive zsh loads Ghostty's integration" quietly env GHOSTTY_RESOURCES_DIR="$ghostty_resources" zsh -i -c 'typeset -f _ghostty_deferred_init >/dev/null'
+  if command -v fish >/dev/null; then
+    new_home
+    SHELL=/opt/homebrew/bin/fish
+    installer install
+    check "an interactive fish loads Ghostty's integration" quietly env GHOSTTY_RESOURCES_DIR="$ghostty_resources" fish -i -c 'functions -q __ghostty_setup'
+  fi
   new_home
   installer install
   check "ctrl+alt+w closes a split" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = ctrl+alt+w=close_surface'"
   check "ctrl+shift+super+= equalizes splits" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = super+ctrl+shift+equal=equalize_splits'"
+  for key_and_direction in h:left j:down k:up l:right; do
+    check "ctrl+super+${key_and_direction%%:*} moves to the split ${key_and_direction#*:}" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = super+ctrl+${key_and_direction%%:*}=goto_split:${key_and_direction#*:}'"
+  done
 else
   echo "skip Ghostty accepts the config (Ghostty not found)"
 fi

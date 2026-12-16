@@ -6,14 +6,16 @@ config_directory="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
 installed_config="$config_directory/config"
 installed_copy="$config_directory/.installed-by-ghostty-config"
 macos_directory="$HOME/Library/Application Support/com.mitchellh.ghostty"
+integration_marker="# added by ghostty-config"
 
 usage() {
   cat <<USAGE
 Usage: install [install | update | uninstall]
 
   install     Replace your Ghostty config with this one. The previous config is kept beside it.
+              For zsh, bash and fish, also load Ghostty's shell integration from your startup file.
   update      Install the latest published version of this config.
-  uninstall   Remove this config and put the previous one back.
+  uninstall   Remove this config and the startup file line, and put the previous config back.
 USAGE
 }
 
@@ -57,6 +59,64 @@ check_with_ghostty() {
   fi
 }
 
+shell_startup_file() {
+  case "$1" in
+    zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    bash)
+      if [ "$(uname)" = Darwin ]; then
+        echo "$HOME/.bash_profile"
+      else
+        echo "$HOME/.bashrc"
+      fi
+      ;;
+    fish) echo "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish" ;;
+  esac
+}
+
+integration_line() {
+  case "$1" in
+    zsh) echo "if [ -n \"\$GHOSTTY_RESOURCES_DIR\" ]; then builtin source \"\$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration\"; fi $integration_marker" ;;
+    bash) echo "if [ -n \"\$GHOSTTY_RESOURCES_DIR\" ]; then builtin source \"\$GHOSTTY_RESOURCES_DIR/shell-integration/bash/ghostty.bash\"; fi $integration_marker" ;;
+    fish) echo "set -q GHOSTTY_RESOURCES_DIR; and source \"\$GHOSTTY_RESOURCES_DIR/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish\" $integration_marker" ;;
+  esac
+}
+
+replace_contents() {
+  cat "$2" >"$1"
+  rm -f "$2"
+}
+
+add_shell_integration() {
+  shell_name=$(basename "${SHELL:-}")
+  startup_file=$(shell_startup_file "$shell_name")
+  if [ -z "$startup_file" ] || grep -qF "$integration_marker" "$startup_file" 2>/dev/null; then
+    return
+  fi
+  mkdir -p "$(dirname "$startup_file")"
+  with_integration=$(mktemp)
+  integration_line "$shell_name" >"$with_integration"
+  if [ -f "$startup_file" ]; then
+    cat "$startup_file" >>"$with_integration"
+  fi
+  replace_contents "$startup_file" "$with_integration"
+  echo "Added Ghostty's shell integration to $startup_file, so new splits, tabs and windows open in your current directory"
+}
+
+remove_shell_integration() {
+  for shell_name in zsh bash fish; do
+    startup_file=$(shell_startup_file "$shell_name")
+    if grep -qF "$integration_marker" "$startup_file" 2>/dev/null; then
+      without_integration=$(mktemp)
+      grep -vF "$integration_marker" "$startup_file" >"$without_integration" || true
+      replace_contents "$startup_file" "$without_integration"
+      if [ ! -s "$startup_file" ]; then
+        rm -f "$startup_file"
+      fi
+      echo "Removed Ghostty's shell integration from $startup_file"
+    fi
+  done
+}
+
 fetch_config() {
   if [ "$requested" = install ] && [ -f "$0" ]; then
     cp "$(dirname "$0")/config" "$new_config"
@@ -84,10 +144,12 @@ install_config() {
     fi
   done
   echo "Installed $installed_config"
+  add_shell_integration
   check_with_ghostty
 }
 
 uninstall_config() {
+  remove_shell_integration
   if [ ! -f "$installed_copy" ]; then
     echo "This config is not installed, so nothing was changed."
     return
