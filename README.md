@@ -12,23 +12,29 @@ curl -fsSL https://raw.githubusercontent.com/jorden-parker/ghostty-config/main/i
 
 Then quit and reopen Ghostty.
 
-The command works from any directory and any shell. It clones this repository to `~/src/ghostty-config` and installs from there. If the clone is already there, it updates it and installs again.
+The command works from any directory and any shell. It downloads the config and writes it to Ghostty's config path, `~/.config/ghostty/config`. Nothing is cloned.
 
 Installing replaces any Ghostty config you already have:
 
 - Your old `~/.config/ghostty` is kept beside it as `~/.config/ghostty.replaced-<date>`.
-- `~/.config/ghostty/config` becomes a link to this clone, so keep the clone where it is.
 - On macOS, `config` and `config.ghostty` in `~/Library/Application Support/com.mitchellh.ghostty` are moved aside the same way. Ghostty loads those last, so they would override this config.
 - Ghostty checks the config, and the installer prints anything it rejects.
 
 ## Update and uninstall
 
+To update, run the install command again. If you have edited the installed config, your edited copy is kept beside it as `config.replaced-<date>`.
+
+To uninstall:
+
 ```sh
-sh ~/src/ghostty-config/setup update
-sh ~/src/ghostty-config/setup uninstall
+curl -fsSL https://raw.githubusercontent.com/jorden-parker/ghostty-config/main/install | sh -s uninstall
 ```
 
-`update` pulls the latest version and installs it. `uninstall` removes the link and puts your previous config back.
+It removes this config and puts your previous one back.
+
+## From a clone
+
+`./install` installs the clone's own `config`, so you can try a change before publishing it. `./install update` installs the published version, and `./install uninstall` removes it.
 
 ## Shortcuts
 
@@ -66,4 +72,4 @@ Ghostty learns that directory from its shell integration, which is automatic in 
 ./test
 ```
 
-It runs `install` and `setup` in throwaway home directories and asks Ghostty, when it is installed, to check the config.
+It runs `install` in throwaway home directories and asks Ghostty, when it is installed, to check the config.

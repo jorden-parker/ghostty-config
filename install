@@ -1,11 +1,117 @@
 #!/bin/sh
 set -eu
 
-clone="$HOME/src/ghostty-config"
+published_config=https://raw.githubusercontent.com/jorden-parker/ghostty-config/main/config
+config_directory="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+installed_config="$config_directory/config"
+installed_copy="$config_directory/.installed-by-ghostty-config"
+macos_directory="$HOME/Library/Application Support/com.mitchellh.ghostty"
 
-if [ -d "$clone/.git" ]; then
-  sh "$clone/setup" update
-else
-  git clone https://github.com/jorden-parker/ghostty-config "$clone"
-  sh "$clone/setup" install
-fi
+usage() {
+  cat <<USAGE
+Usage: install [install | update | uninstall]
+
+  install     Replace your Ghostty config with this one. The previous config is kept beside it.
+  update      Install the latest published version of this config.
+  uninstall   Remove this config and put the previous one back.
+USAGE
+}
+
+move_aside() {
+  kept_as="$1.replaced-$(date +%Y%m%d-%H%M%S)-$$"
+  mv "$1" "$kept_as"
+  echo "Kept the previous $1 as $kept_as"
+}
+
+keep_edited_config() {
+  if [ -f "$installed_config" ] && ! cmp -s "$installed_config" "$installed_copy"; then
+    move_aside "$installed_config"
+  fi
+}
+
+restore_newest() {
+  newest=$(ls -d "$1".replaced-* 2>/dev/null | tail -n 1)
+  if [ -z "$newest" ]; then
+    return
+  fi
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    echo "Left $1 in place. Your previous one is still at $newest"
+    return
+  fi
+  mv "$newest" "$1"
+  echo "Restored the previous $1"
+}
+
+check_with_ghostty() {
+  ghostty=$(command -v ghostty || echo /Applications/Ghostty.app/Contents/MacOS/ghostty)
+  if [ ! -x "$ghostty" ]; then
+    echo "Ghostty was not found, so the config was not checked. It needs Ghostty 1.3 or newer."
+    return
+  fi
+  if problems=$("$ghostty" +validate-config --config-file="$installed_config" 2>&1); then
+    echo "Ghostty accepts the config. Quit and reopen Ghostty to use it."
+  else
+    echo "$problems"
+    echo "Ghostty reported the problems above. Update Ghostty to 1.3 or newer, then quit and reopen it."
+    return 1
+  fi
+}
+
+fetch_config() {
+  if [ "$requested" = install ] && [ -f "$0" ]; then
+    cp "$(dirname "$0")/config" "$new_config"
+  else
+    curl -fsSL "$published_config" -o "$new_config"
+  fi
+}
+
+install_config() {
+  new_config=$(mktemp)
+  fetch_config
+  if [ -f "$installed_copy" ]; then
+    keep_edited_config
+  else
+    if [ -e "$config_directory" ] || [ -L "$config_directory" ]; then
+      move_aside "$config_directory"
+    fi
+    mkdir -p "$config_directory"
+  fi
+  cp "$new_config" "$installed_config"
+  mv "$new_config" "$installed_copy"
+  for overriding_config in "$macos_directory/config" "$macos_directory/config.ghostty"; do
+    if [ -s "$overriding_config" ]; then
+      move_aside "$overriding_config"
+    fi
+  done
+  echo "Installed $installed_config"
+  check_with_ghostty
+}
+
+uninstall_config() {
+  if [ ! -f "$installed_copy" ]; then
+    echo "This config is not installed, so nothing was changed."
+    return
+  fi
+  keep_edited_config
+  rm -f "$installed_config" "$installed_copy"
+  rmdir "$config_directory" 2>/dev/null || true
+  restore_newest "$config_directory"
+  restore_newest "$macos_directory/config"
+  restore_newest "$macos_directory/config.ghostty"
+  echo "Removed this config. Quit and reopen Ghostty."
+}
+
+main() {
+  requested="${1:-install}"
+  case "$requested" in
+    install | update) install_config ;;
+    uninstall) uninstall_config ;;
+    --help) usage ;;
+    *)
+      usage >&2
+      exit 1
+      ;;
+  esac
+}
+
+main "$@"
