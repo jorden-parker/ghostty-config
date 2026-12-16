@@ -246,6 +246,7 @@ if [ -x "$ghostty" ]; then
   installer install
   check "ctrl+alt+w closes a split" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = ctrl+alt+w=close_surface'"
   check "ctrl+shift+super+= equalizes splits" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = super+ctrl+shift+equal=equalize_splits'"
+  check "closing a surface with a running process does not ask for confirmation" quietly sh -c "'$ghostty' +show-config | grep -qx 'confirm-close-surface = false'"
   for key_and_direction in h:left j:down k:up l:right; do
     check "ctrl+super+${key_and_direction%%:*} moves to the split ${key_and_direction#*:}" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = super+ctrl+${key_and_direction%%:*}=goto_split:${key_and_direction#*:}'"
   done

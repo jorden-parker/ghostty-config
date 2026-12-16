@@ -75,6 +75,7 @@ If a new split still opens in your home directory, check that your shell is zsh,
 - Balanced padding around the terminal.
 - A steady cursor, a pointer that hides while you type, and selections copied to the clipboard.
 - Slightly dimmed unfocused splits.
+- No confirmation prompt when you close a split, tab or window, or quit, while a process is running.
 - On macOS: tabs in the title bar, left Option as Alt, and windows, tabs and splits restored when Ghostty reopens.
 
 ## Tests
