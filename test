@@ -1,0 +1,121 @@
+#!/bin/sh
+set -eu
+
+repository=$(cd "$(dirname "$0")" && pwd -P)
+failures=0
+
+check() {
+  description=$1
+  shift
+  if "$@"; then
+    echo "ok   $description"
+  else
+    echo "FAIL $description"
+    failures=$((failures + 1))
+  fi
+}
+
+new_home() {
+  HOME=$(mktemp -d)
+  export HOME
+  unset XDG_CONFIG_HOME
+  config_directory="$HOME/.config/ghostty"
+  macos_directory="$HOME/Library/Application Support/com.mitchellh.ghostty"
+}
+
+setup() {
+  "$repository/setup" "$@" >/dev/null 2>&1 || true
+}
+
+quietly() {
+  output=$("$@" 2>&1)
+}
+
+fails() {
+  ! quietly "$@"
+}
+
+output_mentions() {
+  echo "$output" | grep -q "$1"
+}
+
+links_to_repository() {
+  [ "$(readlink "$1/config")" = "$repository/config" ]
+}
+
+backup_count() {
+  find "$1" -maxdepth 1 -name '*.replaced-*' | wc -l | tr -d ' '
+}
+
+new_home
+setup install
+check "a fresh install links the config" links_to_repository "$config_directory"
+check "a fresh install makes no backup" [ "$(backup_count "$HOME/.config")" = 0 ]
+setup uninstall
+check "uninstall with no previous config leaves none" [ ! -e "$config_directory" ]
+
+new_home
+mkdir -p "$config_directory/themes" "$macos_directory"
+echo "font-size = 20" >"$config_directory/config"
+echo "background = 000000" >"$config_directory/themes/mine"
+echo "font-size = 30" >"$macos_directory/config"
+echo "font-size = 40" >"$macos_directory/config.ghostty"
+setup install
+check "install replaces an existing config" links_to_repository "$config_directory"
+check "the previous config is kept" grep -q "font-size = 20" "$HOME"/.config/ghostty.replaced-*/config
+check "the previous themes are kept" [ -f "$(echo "$HOME"/.config/ghostty.replaced-*)/themes/mine" ]
+check "the macOS config that would override it is moved aside" [ ! -e "$macos_directory/config" ]
+check "the macOS config.ghostty that would override it is moved aside" [ ! -e "$macos_directory/config.ghostty" ]
+setup install
+check "a second install makes no second backup" [ "$(backup_count "$HOME/.config")" = 1 ]
+setup uninstall
+check "uninstall restores the previous config" grep -q "font-size = 20" "$config_directory/config"
+check "uninstall restores the previous themes" [ -f "$config_directory/themes/mine" ]
+check "uninstall restores the macOS config" grep -q "font-size = 30" "$macos_directory/config"
+check "uninstall restores the macOS config.ghostty" grep -q "font-size = 40" "$macos_directory/config.ghostty"
+check "uninstall leaves no backup behind" [ "$(backup_count "$HOME/.config")$(backup_count "$macos_directory")" = 00 ]
+
+new_home
+mkdir -p "$HOME/dotfiles/ghostty" "$HOME/.config"
+echo "font-size = 50" >"$HOME/dotfiles/ghostty/config"
+ln -s "$HOME/dotfiles/ghostty" "$config_directory"
+setup install
+check "install replaces a symlinked config directory" links_to_repository "$config_directory"
+check "the symlink's target is left untouched" grep -q "font-size = 50" "$HOME/dotfiles/ghostty/config"
+check "the symlink's target config is still a plain file" [ ! -L "$HOME/dotfiles/ghostty/config" ]
+setup uninstall
+check "uninstall restores the symlinked directory" [ "$(readlink "$config_directory")" = "$HOME/dotfiles/ghostty" ]
+
+new_home
+mkdir -p "$config_directory"
+echo "font-size = 60" >"$config_directory/config"
+setup uninstall
+check "uninstall leaves a config it did not install" grep -q "font-size = 60" "$config_directory/config"
+
+new_home
+export XDG_CONFIG_HOME="$HOME/xdg"
+setup install
+check "install follows XDG_CONFIG_HOME" links_to_repository "$XDG_CONFIG_HOME/ghostty"
+unset XDG_CONFIG_HOME
+
+new_home
+check "install succeeds" quietly "$repository/setup" install
+check "--help succeeds" quietly "$repository/setup" --help
+check "an unknown command fails" fails "$repository/setup" nonsense
+
+new_home
+mkdir "$HOME/bin"
+printf '#!/bin/sh\necho "config:1:some-option: unknown field"\nexit 1\n' >"$HOME/bin/ghostty"
+chmod +x "$HOME/bin/ghostty"
+check "install fails when Ghostty rejects the config" fails env PATH="$HOME/bin:$PATH" "$repository/setup" install
+check "install shows what Ghostty rejected" output_mentions "unknown field"
+check "install says how to fix a rejected config" output_mentions "Update Ghostty"
+
+ghostty=$(command -v ghostty || echo /Applications/Ghostty.app/Contents/MacOS/ghostty)
+if [ -x "$ghostty" ]; then
+  check "Ghostty accepts the config" quietly "$ghostty" +validate-config --config-file="$repository/config"
+else
+  echo "skip Ghostty accepts the config (Ghostty not found)"
+fi
+
+[ "$failures" = 0 ]
