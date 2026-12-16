@@ -16,3 +16,4 @@ tab-inherit-working-directory = true
 split-inherit-working-directory = true
 
 keybind = ctrl+shift+super+equal=equalize_splits
+keybind = ctrl+alt+w=close_surface

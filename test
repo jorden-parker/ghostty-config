@@ -167,6 +167,10 @@ check "a failed download leaves the existing config in place" grep -q "font-size
 ghostty=$(command -v ghostty || echo /Applications/Ghostty.app/Contents/MacOS/ghostty)
 if [ -x "$ghostty" ]; then
   check "Ghostty accepts the config" quietly "$ghostty" +validate-config --config-file="$repository/config"
+  new_home
+  installer install
+  check "ctrl+alt+w closes a split" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = ctrl+alt+w=close_surface'"
+  check "ctrl+shift+super+= equalizes splits" quietly sh -c "'$ghostty' +list-keybinds | grep -qx 'keybind = super+ctrl+shift+equal=equalize_splits'"
 else
   echo "skip Ghostty accepts the config (Ghostty not found)"
 fi

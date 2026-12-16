@@ -48,9 +48,10 @@ It removes this config and puts your previous one back.
 | Resize a split | `cmd+ctrl+arrow` | `ctrl+shift+super+arrow` |
 | New tab | `cmd+t` | `ctrl+shift+t` |
 | New window | `cmd+n` | `ctrl+shift+n` |
-| Close a split or tab | `cmd+w` | `ctrl+shift+w` |
+| Close a split | `cmd+w` | `ctrl+alt+w` |
+| Close a tab | `cmd+opt+w` | `ctrl+shift+w` |
 
-This config adds `ctrl+shift+super+=`, because Ghostty has no shortcut for equalizing splits on Linux. It works on macOS too, where super is cmd. Every other shortcut is a Ghostty default.
+This config adds two shortcuts that Ghostty lacks on Linux: `ctrl+shift+super+=` to equalize splits, and `ctrl+alt+w` to close a split, because Ghostty's `ctrl+shift+w` closes the whole tab. Both work on macOS too, where super is cmd and alt is opt. Every other shortcut is a Ghostty default.
 
 ## Opening in the same directory
 
