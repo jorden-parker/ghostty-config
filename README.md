@@ -7,24 +7,25 @@ A Ghostty setup for macOS and Linux: the Tokyo Night theme, roomier padding, and
 Needs Ghostty 1.3 or newer.
 
 ```sh
-git clone https://github.com/jorden-parker/ghostty-config ~/src/ghostty-config
-~/src/ghostty-config/setup install
+curl -fsSL https://raw.githubusercontent.com/jorden-parker/ghostty-config/main/install | sh
 ```
 
 Then quit and reopen Ghostty.
 
-`install` replaces any Ghostty config you already have:
+The command works from any directory and any shell. It clones this repository to `~/src/ghostty-config` and installs from there. If the clone is already there, it updates it and installs again.
+
+Installing replaces any Ghostty config you already have:
 
 - Your old `~/.config/ghostty` is kept beside it as `~/.config/ghostty.replaced-<date>`.
 - `~/.config/ghostty/config` becomes a link to this clone, so keep the clone where it is.
 - On macOS, `config` and `config.ghostty` in `~/Library/Application Support/com.mitchellh.ghostty` are moved aside the same way. Ghostty loads those last, so they would override this config.
-- Ghostty checks the config, and `install` prints anything it rejects.
+- Ghostty checks the config, and the installer prints anything it rejects.
 
 ## Update and uninstall
 
 ```sh
-~/src/ghostty-config/setup update
-~/src/ghostty-config/setup uninstall
+sh ~/src/ghostty-config/setup update
+sh ~/src/ghostty-config/setup uninstall
 ```
 
 `update` pulls the latest version and installs it. `uninstall` removes the link and puts your previous config back.
@@ -65,4 +66,4 @@ Ghostty learns that directory from its shell integration, which is automatic in 
 ./test
 ```
 
-It runs `setup` in throwaway home directories and asks Ghostty, when it is installed, to check the config.
+It runs `install` and `setup` in throwaway home directories and asks Ghostty, when it is installed, to check the config.

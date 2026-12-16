@@ -111,6 +111,27 @@ check "install fails when Ghostty rejects the config" fails env PATH="$HOME/bin:
 check "install shows what Ghostty rejected" output_mentions "unknown field"
 check "install says how to fix a rejected config" output_mentions "Update Ghostty"
 
+published=$(mktemp -d)
+cp -R "$repository/." "$published"
+rm -rf "$published/.git"
+git -C "$published" init -q
+git -C "$published" add -A
+git -C "$published" -c user.name=test -c user.email=test@example.com commit -q -m snapshot
+
+one_command_install() {
+  output=$(GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0="url.$published.insteadOf" \
+    GIT_CONFIG_VALUE_0=https://github.com/jorden-parker/ghostty-config \
+    sh <"$repository/install" 2>&1)
+}
+
+new_home
+check "the one-command install succeeds in a home with no clone" one_command_install
+check "the one-command install links the config from its own clone" [ "$(readlink "$config_directory/config")" = "$(cd "$HOME/src/ghostty-config" && pwd -P)/config" ]
+chmod -x "$HOME/src/ghostty-config/setup"
+check "the one-command install succeeds again without the executable bit" one_command_install
+check "running it again makes no backup" [ "$(backup_count "$HOME/.config")" = 0 ]
+
 ghostty=$(command -v ghostty || echo /Applications/Ghostty.app/Contents/MacOS/ghostty)
 if [ -x "$ghostty" ]; then
   check "Ghostty accepts the config" quietly "$ghostty" +validate-config --config-file="$repository/config"

@@ -73,7 +73,7 @@ install_config() {
 
 update_config() {
   git -C "$repository" pull --ff-only
-  exec "$repository/setup" install
+  exec sh "$repository/setup" install
 }
 
 uninstall_config() {

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+clone="$HOME/src/ghostty-config"
+
+if [ -d "$clone/.git" ]; then
+  sh "$clone/setup" update
+else
+  git clone https://github.com/jorden-parker/ghostty-config "$clone"
+  sh "$clone/setup" install
+fi
